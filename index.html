@@ -276,7 +276,7 @@
     /* =========================================================================
        TABLET-FIRST SHELL
        ========================================================================= */
-    .shell { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+    .shell { display: flex; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; }
 
     .rail {
       width: 210px;
@@ -354,7 +354,7 @@
     .swatch:hover { transform: scale(1.12); }
     .swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
-    .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow: hidden; }
+    .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
     .topbar {
       height: 52px;
       background: var(--bg-panel);
@@ -772,6 +772,7 @@
        RESPONSIVE
        ========================================================================= */
     .bottom-nav { display: none; }
+    .mobile-only-ctrl { display: none; }
 
     @media (max-width: 1024px) {
       .rail { width: 72px; }
@@ -787,15 +788,45 @@
 
     @media (max-width: 760px) {
       .rail { display: none; }
-      .shell { flex-direction: column; }
-      .workspace { height: calc(100vh - 58px); }
+      .mobile-only-ctrl { display: inline-flex; }
+      .shell { flex-direction: column; height: 100vh; height: 100dvh; }
+      .workspace {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+        padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+      }
+      .topbar {
+        height: auto;
+        min-height: 50px;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .topbar-title { font-size: 15px; }
+      .topbar-actions { gap: 6px; margin-left: auto; }
+      #adminRsoScope {
+        max-width: 130px;
+        padding: 5px 6px;
+        font-size: 11.5px;
+      }
+      #mobileThemeSelect {
+        max-width: 98px;
+        padding: 5px 6px;
+        font-size: 11.5px;
+      }
       .bottom-nav {
         display: flex;
-        height: 58px;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(60px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
         background: var(--bg-panel);
         border-top: 1px solid var(--border);
-        flex-shrink: 0;
-        z-index: 30;
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.28);
+        z-index: 50;
       }
       .bnav-btn {
         flex: 1;
@@ -811,17 +842,49 @@
         font-weight: 600;
         cursor: pointer;
         font-family: inherit;
+        position: relative;
+        padding: 4px 2px;
       }
-      .bnav-btn svg { width: 18px; height: 18px; }
+      .bnav-btn svg { width: 19px; height: 19px; }
       .bnav-btn.active { color: var(--accent); }
-      .list-pane { width: 100%; max-width: 100%; border-right: none; }
-      .detail-pane { display: none; padding: 14px 13px 32px; }
+      .bnav-dot {
+        position: absolute;
+        top: 6px;
+        right: calc(50% - 16px);
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 99px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-size: 9.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .list-pane {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        height: 100%;
+        border-right: none;
+      }
+      .list-scroll { -webkit-overflow-scrolling: touch; }
+      .detail-pane {
+        display: none;
+        width: 100%;
+        height: 100%;
+        padding: 14px 13px 28px;
+        -webkit-overflow-scrolling: touch;
+      }
       .split-view.show-detail .list-pane { display: none; }
       .split-view.show-detail .detail-pane { display: block; }
       .split-view.show-detail .detail-back { display: inline-flex; }
       .fact-grid { grid-template-columns: repeat(2, 1fr); }
       .row-2 { grid-template-columns: 1fr; }
-      .scroll-view { padding: 14px 13px 30px; }
+      .scroll-view { padding: 14px 13px 28px; -webkit-overflow-scrolling: touch; }
+      .toast { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); right: 14px; left: 14px; max-width: none; text-align: center; }
     }
   </style>
 </head>
@@ -915,11 +978,13 @@
       <div class="topbar-actions">
         <select id="adminRsoScope" class="hidden"><option value="ALL">All Store RSOs</option></select>
         <select id="mobileThemeSelect" title="Switch Theme">
-          <option value="warm-graphite">Warm Graphite</option>
-          <option value="midnight-slate">Midnight Slate</option>
-          <option value="steel-slate">Steel Slate</option>
-          <option value="clean-light">Clean Light</option>
+          <option value="warm-graphite">Graphite</option>
+          <option value="midnight-slate">Midnight</option>
+          <option value="steel-slate">Steel</option>
+          <option value="clean-light">Light</option>
         </select>
+        <button id="mobileRefreshBtn" class="btn btn-ghost btn-xs mobile-only-ctrl" title="Refresh Live Data">Sync</button>
+        <button id="mobileLogoutBtn" class="btn btn-danger btn-xs mobile-only-ctrl" title="Sign Out">Exit</button>
       </div>
     </header>
 
@@ -1302,7 +1367,7 @@
   <!-- Bottom Nav (Narrow / Phone) -->
   <nav class="bottom-nav">
     <button class="bnav-btn active" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Today</span></button>
-    <button class="bnav-btn" data-view="schemes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg><span>Schemes</span></button>
+    <button class="bnav-btn" data-view="schemes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg><span>Schemes</span><span id="bmSchemes" class="bnav-dot hidden">0</span></button>
     <button class="bnav-btn" data-view="customers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Customers</span></button>
     <button class="bnav-btn" data-view="bases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Bases</span></button>
     <button class="bnav-btn" data-view="lists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Lists</span></button>
@@ -1744,6 +1809,8 @@ $("loginForm").addEventListener("submit", async (e) => {
 
 $("logoutBtn").addEventListener("click", () => DBAdapter.signOut());
 $("refreshBtn").addEventListener("click", () => loadAllData(true));
+$("mobileLogoutBtn").addEventListener("click", () => DBAdapter.signOut());
+$("mobileRefreshBtn").addEventListener("click", () => loadAllData(true));
 
 function setupRoleUI() {
   const isAdmin = state.profile.role === "admin";
@@ -1824,6 +1891,8 @@ function updateBadges() {
 
   $("bToday").textContent = callbacks + activePending;
   $("bSchemes").textContent = activePending;
+  const bmS = $("bmSchemes");
+  if (bmS) { bmS.textContent = activePending; bmS.classList.toggle("hidden", activePending === 0); }
   $("bCustomers").textContent = cu.length;
   $("bBases").textContent = ca.length;
   $("bLists").textContent = cu.filter(c => c.houseVisit).length;
@@ -1834,15 +1903,22 @@ function updateBadges() {
 // =============================================================================
 const VIEW_TITLES = { today: "Today", schemes: "Schemes", customers: "Customers", bases: "Calling Bases", lists: "My Lists", admin: "Admin Console" };
 
-window.switchView = function(view) {
+window.switchView = function(view, keepDetail = false) {
   state.view = view;
   document.querySelectorAll(".rail-btn, .bnav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
-  Object.keys(VIEW_TITLES).forEach(k => { const el = $("view-" + k); if (el) el.classList.toggle("hidden", k !== view); });
+  Object.keys(VIEW_TITLES).forEach(k => {
+    const el = $("view-" + k);
+    if (el) {
+      el.classList.toggle("hidden", k !== view);
+      if (!keepDetail) el.classList.remove("show-detail");
+    }
+  });
   $("topTitle").textContent = VIEW_TITLES[view] || view;
   if (view === "bases") {
     state.selBatchId = null;
     $("basesGridWrap").classList.remove("hidden");
     $("baseDeskWrap").classList.add("hidden");
+    $("baseDeskWrap").classList.remove("show-detail");
   }
   renderView();
 };
@@ -1900,7 +1976,7 @@ function renderToday() {
       : (dl !== null && dl <= 15 ? `<span class="pill pill-warn">${dl}d left &bull; ${fmtShortDate(a._redeemByISO)}</span>`
         : `<span class="pill pill-accent">By ${fmtShortDate(a._redeemByISO)}</span>`);
     return `
-      <div class="agenda-row" onclick="state.schemeStage='READY'; state.selSchemeMob='${esc(g.key)}'; switchView('schemes'); $('view-schemes').classList.add('show-detail')">
+      <div class="agenda-row" onclick="state.schemeStage='READY'; state.selSchemeMob='${esc(g.key)}'; switchView('schemes', true); $('view-schemes').classList.add('show-detail')">
         <div class="agenda-main">
           <div class="agenda-name">${esc(g.name)} ${g.readyAccts.length > 1 ? `<span class="pill pill-muted">×${g.readyAccts.length}</span>` : ""}</div>
           <div class="agenda-sub">${esc(g.mobile)} &bull; ${fmtMoney(a.installmentAmt)}/mo &bull; Enrolled ${fmtShortDate(a.enrolmentDate)}</div>
@@ -1918,13 +1994,13 @@ function renderToday() {
 window.jumpFromToday = function(kind, id) {
   if (kind === "customer") {
     state.selCustMob = id;
-    switchView("customers");
+    switchView("customers", true);
     $("view-customers").classList.add("show-detail");
   } else {
     state.schemeStage = "PAYMENTS";
     state.schemePayFilter = "ALL";
     state.selSchemeMob = id;
-    switchView("schemes");
+    switchView("schemes", true);
     $("view-schemes").classList.add("show-detail");
   }
 };
