@@ -1,0 +1,2480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAI Customer CRM</title>
+  <!-- Firebase Compat SDKs (Works on localhost, GitHub Pages, AND direct file:// open) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <!-- SheetJS for Client-Side Excel Parsing & Admin Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-elevated: #273449;
+      --bg-hover: #334155;
+      --border: #334155;
+      --border-subtle: #263244;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --teal: #14b8a6;
+      --teal-dim: rgba(20, 184, 166, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.14);
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.45;
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .hidden { display: none !important; }
+
+    /* Auth / Login View */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top right, #1e293b 0%, #0f172a 60%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: var(--teal-dim);
+      padding: 5px 10px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+    }
+    .login-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .login-card p.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 22px; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input[type="text"], input[type="password"], input[type="date"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 74px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #0369a1; }
+    .btn-teal { background: #0d9488; color: #fff; }
+    .btn-teal:hover:not(:disabled) { background: #0f766e; }
+    .btn-secondary { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+    .btn-danger { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+    .btn-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.28); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-block { width: 100%; padding: 11px; font-size: 14px; }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-error { background: var(--rose-dim); border-color: rgba(244,63,94,0.35); color: #fecdd3; }
+    .alert-info { background: var(--accent-dim); border-color: rgba(56,189,248,0.35); color: #bae6fd; }
+    .alert-success { background: var(--emerald-dim); border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+    .alert-warn { background: var(--amber-dim); border-color: rgba(245,158,11,0.35); color: #fde68a; }
+
+    /* Main App Layout */
+    .app-shell { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .sidebar-header {
+      padding: 18px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .sidebar-title { font-size: 16px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .sidebar-sub { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+    .role-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 12px;
+      margin-left: 4px;
+    }
+    .role-admin { background: var(--amber-dim); color: #fcd34d; }
+    .role-rso { background: var(--teal-dim); color: #5eead4; }
+
+    .nav-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; }
+    .nav-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 10px 10px 5px;
+    }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      margin-bottom: 2px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-item:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .nav-item.active { background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+    .nav-count {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 10px;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .nav-item.active .nav-count { background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Main Content */
+    .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: 58px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .mobile-menu-btn { display: none; background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+    .page-heading { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .content-pad { padding: 20px 22px 40px; max-width: 1460px; width: 100%; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 5px; color: var(--text-primary); }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Cards & Toolbar */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .panel-title { font-size: 15px; font-weight: 700; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .toolbar .search-box { flex: 1; min-width: 210px; max-width: 360px; }
+    .toolbar select { width: auto; min-width: 150px; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .chip:hover { border-color: #475569; color: var(--text-primary); }
+    .chip.active { background: var(--accent-dim); border-color: var(--accent); color: #bae6fd; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: #162032;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    tbody tr { transition: background 0.1s; }
+    tbody tr:hover { background: rgba(51, 65, 85, 0.45); }
+    .clickable-row { cursor: pointer; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-slate { background: #334155; color: #e2e8f0; }
+    .b-teal { background: var(--teal-dim); color: #5eead4; }
+    .b-blue { background: var(--accent-dim); color: #7dd3fc; }
+    .b-amber { background: var(--amber-dim); color: #fcd34d; }
+    .b-rose { background: var(--rose-dim); color: #fda4af; }
+    .b-green { background: var(--emerald-dim); color: #6ee7b7; }
+
+    .call-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .call-link:hover { text-decoration: underline; }
+
+    /* Pagination */
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Slide-over Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      z-index: 40;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.5);
+    }
+    .drawer-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+    .drawer-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .detail-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .detail-box .dl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+    .detail-box .dv { font-size: 14px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 26px 18px;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.5);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 14px;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-dim); }
+    .dropzone strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .dropzone span { font-size: 12px; color: var(--text-secondary); }
+
+    /* Progress Bar */
+    .progress-wrap {
+      height: 8px;
+      background: var(--bg-base);
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-bar { height: 100%; background: var(--teal); width: 0%; transition: width 0.2s; }
+
+    /* Split Grid */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .split-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .split-card label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; margin-bottom: 6px; cursor: pointer; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: #0f172a;
+      border: 1px solid var(--teal);
+      color: var(--text-primary);
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      font-size: 13px;
+      font-weight: 500;
+      max-width: 360px;
+    }
+
+    /* Two-col helper */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .checkbox-inline { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+    .checkbox-inline input { width: auto; }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        left: -260px;
+        z-index: 35;
+        transition: left 0.2s;
+      }
+      .sidebar.open { left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .two-col { grid-template-columns: 1fr; }
+      .content-pad { padding: 14px 12px 36px; }
+      .topbar { padding: 0 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="brand-badge">MAI Store CRM</div>
+    <h1>Sign in to your desk</h1>
+    <p class="sub">Enter your store username and password. Access is isolated to your assigned customers.</p>
+    <div id="configWarning" class="alert alert-warn hidden">
+      <strong>Setup required:</strong> Open <code>index.html</code> in VS Code and paste your <code>firebaseConfig</code> at the top of the script.
+    </div>
+    <div id="loginError" class="alert alert-error hidden"></div>
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="loginUser">Username</label>
+        <input id="loginUser" type="text" placeholder="e.g. admin or abishek" autocomplete="username" required />
+      </div>
+      <div class="form-group">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" type="password" placeholder="Enter password" autocomplete="current-password" required />
+      </div>
+      <button id="loginBtn" type="submit" class="btn btn-primary btn-block">Sign In</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="appShell" class="app-shell hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">MAI Customer CRM</div>
+      <div class="sidebar-sub">
+        <span id="userDisplayName">User</span>
+        <span id="userRolePill" class="role-pill role-rso">RSO</span>
+      </div>
+    </div>
+
+    <nav class="nav-scroll">
+      <div class="nav-section-label">Follow-Up Desk</div>
+      <button class="nav-item active" data-tab="schemes">
+        <span>Scheme Reminders</span>
+        <span id="cntSchemes" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-tab="customers">
+        <span>My Customers</span>
+        <span id="cntCustomers" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-tab="campaigns">
+        <span>Campaigns &amp; Lists</span>
+        <span id="cntCampaigns" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-tab="visits">
+        <span>House Visit Planner</span>
+        <span id="cntVisits" class="nav-count">0</span>
+      </button>
+
+      <div id="adminNavGroup" class="hidden">
+        <div class="nav-section-label">Admin Control</div>
+        <button class="nav-item" data-tab="adminSync">
+          <span>Sync Master Excel</span>
+        </button>
+        <button class="nav-item" data-tab="adminCampaign">
+          <span>Event &amp; List Builder</span>
+        </button>
+        <button class="nav-item" data-tab="adminTeam">
+          <span>Team &amp; Kill Switch</span>
+          <span id="cntTeam" class="nav-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="adminAudit">
+          <span>Activity Audit Log</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button id="refreshBtn" class="btn btn-secondary btn-sm">Refresh Live Data</button>
+      <button id="logoutBtn" class="btn btn-danger btn-sm">Sign Out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="mobileMenuBtn" class="mobile-menu-btn">Menu</button>
+        <div id="pageHeading" class="page-heading">Scheme Reminders</div>
+      </div>
+      <div class="topbar-right">
+        <select id="adminRsoFilter" class="hidden" style="width:auto; min-width:170px; padding:6px 10px; font-size:12.5px;">
+          <option value="ALL">All RSOs (Store View)</option>
+        </select>
+        <button id="adminExportBtn" class="btn btn-secondary btn-sm hidden">Export Current View</button>
+      </div>
+    </header>
+
+    <main class="content-pad">
+      <!-- ================= TAB 1: SCHEME REMINDERS ================= -->
+      <section id="tab-schemes">
+        <div class="kpi-grid" id="schemeKpis"></div>
+        <div class="panel">
+          <div class="chip-row" id="schemeChips">
+            <button class="chip active" data-val="ACTIVE">Active Due</button>
+            <button class="chip" data-val="OVERDUE">Pending / Overdue</button>
+            <button class="chip" data-val="MATURED">Matured / Verify Redemption</button>
+            <button class="chip" data-val="CALLBACK">Call Again</button>
+            <button class="chip" data-val="ALL">All Schemes</button>
+          </div>
+          <div class="toolbar">
+            <input id="schemeSearch" class="search-box" type="text" placeholder="Search customer, mobile, or GHS account..." />
+            <select id="schemeStatusFilter">
+              <option value="ALL">All Call Statuses</option>
+              <option value="Pending">Pending Call</option>
+              <option value="Called - Will Pay">Called - Will Pay</option>
+              <option value="Call Again">Call Again</option>
+              <option value="Not Reachable">Not Reachable</option>
+              <option value="Redeemed / Closed">Redeemed / Closed</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer / Mobile</th>
+                  <th>GHS Account</th>
+                  <th>Scheme</th>
+                  <th class="num">Monthly</th>
+                  <th class="num">Paid / Due</th>
+                  <th>Next Due Date</th>
+                  <th>Scheme Status</th>
+                  <th>Call Status &amp; Remarks</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="schemeTbody"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="schemePager"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: MY CUSTOMERS ================= -->
+      <section id="tab-customers" class="hidden">
+        <div class="kpi-grid" id="custKpis"></div>
+        <div class="panel">
+          <div class="chip-row" id="custChips">
+            <button class="chip active" data-val="ALL">All Customers</button>
+            <button class="chip" data-val="DIAMOND">Diamond Buyers</button>
+            <button class="chip" data-val="ACTIVE_GHS">Active GHS</button>
+            <button class="chip" data-val="CALLBACK">Call Again / Follow-up</button>
+            <button class="chip" data-val="HOUSE_VISIT">House Visit Shortlist</button>
+          </div>
+          <div class="toolbar">
+            <input id="custSearch" class="search-box" type="text" placeholder="Search name, mobile, pincode, category..." />
+            <select id="custSort">
+              <option value="SPEND_DESC">Sort: Highest Net Spend</option>
+              <option value="LAST_SALE_DESC">Sort: Most Recent Sale</option>
+              <option value="BILLS_DESC">Sort: Most Bills</option>
+              <option value="FOLLOWUP_ASC">Sort: Next Follow-Up Date</option>
+              <option value="NAME_ASC">Sort: Name A-Z</option>
+            </select>
+            <select id="custCallFilter">
+              <option value="ALL">All Call Statuses</option>
+              <option value="Pending">Not Called Yet</option>
+              <option value="Call Again">Call Again</option>
+              <option value="Interested">Interested</option>
+              <option value="Not Reachable">Not Reachable</option>
+              <option value="Visited Store">Visited Store</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer / Mobile</th>
+                  <th>RSO</th>
+                  <th>Status</th>
+                  <th class="num">Bills</th>
+                  <th class="num">Net Spend</th>
+                  <th>Last Sale</th>
+                  <th>Categories</th>
+                  <th>Call Status / Remarks</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="custTbody"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="custPager"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: CAMPAIGNS & LISTS ================= -->
+      <section id="tab-campaigns" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Assigned Campaigns, Events &amp; Calling Batches</div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <select id="campaignSelect" style="min-width:240px;"></select>
+              <button id="deleteCampaignBtn" class="btn btn-danger btn-sm hidden">Delete Batch</button>
+            </div>
+          </div>
+          <div id="campaignMeta" class="alert alert-info hidden"></div>
+          <div class="toolbar">
+            <input id="campSearch" class="search-box" type="text" placeholder="Search lead name, mobile, area, or remark..." />
+            <select id="campStatusFilter">
+              <option value="ALL">All Lead Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Call Again">Call Again</option>
+              <option value="Interested">Interested</option>
+              <option value="Not Reachable">Not Reachable</option>
+              <option value="Not Interested">Not Interested</option>
+              <option value="Visited / Converted">Visited / Converted</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Lead / Mobile</th>
+                  <th>Info / Area / PIN</th>
+                  <th>Source Tag</th>
+                  <th>Status</th>
+                  <th>Remarks &amp; Next Call</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="campTbody"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="campPager"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: HOUSE VISIT PLANNER ================= -->
+      <section id="tab-visits" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">House Visit Shortlist</div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+                Add customers from "My Customers" using the House Visit toggle, set your planned visit date, and record outcomes.
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Planned Date</th>
+                  <th>Customer / Mobile</th>
+                  <th>RSO</th>
+                  <th>PIN</th>
+                  <th class="num">Net Spend</th>
+                  <th>Visit Notes / Outcome</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="visitTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN TAB 1: SYNC MASTER EXCEL ================= -->
+      <section id="tab-adminSync" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Push MAI_Customer_Master.xlsx to Live Database</div>
+          </div>
+          <div class="alert alert-info">
+            <strong>Safe Merge Sync:</strong> Uploading a refreshed <code>MAI_Customer_Master.xlsx</code> updates spend, bills, categories, scheme status, and reassigned RSOs — it <strong>never overwrites</strong> RSO remarks, call statuses, or House Visit shortlists.
+          </div>
+
+          <div id="masterDropzone" class="dropzone">
+            <strong>Drop MAI_Customer_Master.xlsx here (or click to browse)</strong>
+            <span>Reads Customer_Master and Scheme_Ledger sheets directly in your browser.</span>
+            <input id="masterFileInput" type="file" accept=".xlsx,.xls" class="hidden" />
+          </div>
+
+          <div id="syncPreviewBox" class="hidden">
+            <div class="kpi-grid" id="syncPreviewKpis"></div>
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:14px;">
+              <label class="checkbox-inline">
+                <input id="syncTestMode" type="checkbox" checked />
+                <span><strong>Safe Test Mode:</strong> Push only first 30 mapped customers + their schemes (uncheck for Full Store Push)</span>
+              </label>
+              <label class="checkbox-inline">
+                <input id="syncIncludeUnmapped" type="checkbox" />
+                <span>Include unmapped / relieved-history customers (visible to Admin only)</span>
+              </label>
+            </div>
+            <div class="progress-wrap"><div id="syncProgressBar" class="progress-bar"></div></div>
+            <div id="syncStatusText" style="font-size:12px; color:var(--text-secondary); margin-bottom:12px;"></div>
+            <button id="pushMasterBtn" class="btn btn-teal">Push to Live Firestore</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN TAB 2: EVENT & LIST BUILDER ================= -->
+      <section id="tab-adminCampaign" class="hidden">
+        <div class="two-col">
+          <!-- Mode A: Event Filter from Master -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">A. Build Event List from Master (e.g. Diamond Expo)</div>
+            </div>
+            <div class="form-group">
+              <label>Campaign / Event Name</label>
+              <input id="evName" type="text" placeholder="e.g. Diamond_Expo_Jan27" />
+            </div>
+            <div class="form-group">
+              <label>Category Filter</label>
+              <select id="evCategory">
+                <option value="DIAMOND">Diamond / Gold Studded Buyers Only</option>
+                <option value="PLAIN">Gold Plain Buyers</option>
+                <option value="CS">Color Stones Buyers</option>
+                <option value="PLATINUM">Platinum Buyers</option>
+                <option value="ACTIVE_GHS">Active GHS Holders</option>
+                <option value="ALL">All Mapped Customers</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Minimum Net Spend (Rs.)</label>
+              <input id="evMinSpend" type="number" value="0" min="0" step="10000" />
+            </div>
+            <div id="evPreviewText" class="alert alert-info">Click "Preview Audience" to check how many customers match per RSO.</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="evPreviewBtn" class="btn btn-secondary">Preview Audience</button>
+              <button id="evPushBtn" class="btn btn-teal" disabled>Push Event to RSOs</button>
+            </div>
+          </div>
+
+          <!-- Mode B: External ABM / WOT / MDM Intake -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">B. Upload External List (ABM / WOT / MDM)</div>
+            </div>
+            <div class="form-group">
+              <label>List / Batch Name</label>
+              <input id="extName" type="text" placeholder="e.g. ABM_Jan27 or MDM_Batch_1" />
+            </div>
+            <div id="extDropzone" class="dropzone" style="padding:18px;">
+              <strong>Drop External Excel (.xlsx) here or click</strong>
+              <span>Auto-routes existing Master customers to their locked RSO. You control how cold leads are split.</span>
+              <input id="extFileInput" type="file" accept=".xlsx,.xls" class="hidden" />
+            </div>
+            <div id="extConfigArea" class="hidden">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>Sheet</label>
+                  <select id="extSheetSel"></select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>Mobile Column</label>
+                  <select id="extMobCol"></select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>Name Column</label>
+                  <select id="extNameCol"></select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>Extra Info (Area/PIN/Address)</label>
+                  <select id="extInfoCol"></select>
+                </div>
+              </div>
+              <button id="extAnalyzeBtn" class="btn btn-secondary btn-sm" style="margin-bottom:12px;">Check Against Master</button>
+
+              <div id="extSplitBox" class="hidden">
+                <div id="extSummaryAlert" class="alert alert-info"></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                  <strong style="font-size:12.5px;">Control Cold Lead Split (0 = skip RSO):</strong>
+                  <div style="display:flex; gap:6px;">
+                    <input id="extBatchCap" type="number" value="200" min="0" style="width:90px; padding:4px 8px; font-size:12px;" title="Total cold leads to push now" />
+                    <button id="extEqualBtn" class="btn btn-secondary btn-sm">Auto-Fill Equal</button>
+                  </div>
+                </div>
+                <div id="extSplitGrid" class="split-grid"></div>
+                <button id="extPushBtn" class="btn btn-teal btn-block">Push Routed + Split Batches to RSOs</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN TAB 3: TEAM & KILL SWITCH ================= -->
+      <section id="tab-adminTeam" class="hidden">
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Active &amp; Disabled User Accounts</div>
+            </div>
+            <div class="alert alert-warn" style="font-size:12px;">
+              <strong>Instant Offboarding:</strong> Clicking <strong>Disable</strong> immediately blocks that RSO from reading or writing any customer data on Google's servers.
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>RSO / Display Name</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>UID</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="teamTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Link New RSO Account</div>
+            </div>
+            <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:14px;">
+              1. First create the login in Firebase Console → Authentication → Users (e.g. <code>rathi@mai.store</code>) and copy their <strong>User UID</strong>.<br/>
+              2. Paste the UID below and select the exact RSO name from your Master list.
+            </p>
+            <form id="addTeamForm">
+              <div class="form-group">
+                <label>Firebase User UID</label>
+                <input id="newUserUid" type="text" placeholder="Paste User UID from Firebase Auth" required />
+              </div>
+              <div class="form-group">
+                <label>Exact RSO Name (Must match Master_RSO)</label>
+                <input id="newUserRso" type="text" list="rsoNameSuggestions" placeholder="e.g. RATHI K" required />
+                <datalist id="rsoNameSuggestions"></datalist>
+              </div>
+              <div class="form-group">
+                <label>Role</label>
+                <select id="newUserRole">
+                  <option value="rso">RSO (Own Customers Only)</option>
+                  <option value="admin">Admin (Full Store Control)</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-teal btn-block">Save User Profile</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN TAB 4: AUDIT LOG ================= -->
+      <section id="tab-adminAudit" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Recent Store Activity Audit Log (Latest 150)</div>
+            <button id="reloadAuditBtn" class="btn btn-secondary btn-sm">Reload Logs</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>User / RSO</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="auditTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ==================== SLIDE-OVER DETAIL / REMARK DRAWER ==================== -->
+<div id="drawerBackdrop" class="drawer-backdrop hidden">
+  <div class="drawer">
+    <div class="drawer-head">
+      <div>
+        <div id="drawerTitle" style="font-size:16px; font-weight:700;">Details</div>
+        <div id="drawerSub" style="font-size:12.5px; color:var(--text-secondary); margin-top:2px;"></div>
+      </div>
+      <button id="drawerCloseBtn" class="btn btn-secondary btn-sm">Close</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+    <div class="drawer-foot">
+      <button id="drawerCancelBtn" class="btn btn-secondary">Cancel</button>
+      <button id="drawerSaveBtn" class="btn btn-teal">Save Update</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+// =============================================================================
+// 1. PASTE YOUR FIREBASE CONFIG HERE (From Firebase Console -> Project Settings)
+// =============================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "PASTE_YOUR_AUTH_DOMAIN",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  storageBucket: "PASTE_YOUR_STORAGE_BUCKET",
+  messagingSenderId: "PASTE_YOUR_SENDER_ID",
+  appId: "PASTE_YOUR_APP_ID"
+};
+
+const LOGIN_EMAIL_DOMAIN = "@mai.store";
+const PAGE_SIZE = 40;
+
+// =============================================================================
+// 2. PLUGGABLE STORAGE ADAPTER (Firebase now; swappable to Local Wi-Fi Server)
+// =============================================================================
+let auth = null;
+let db = null;
+
+const DBAdapter = {
+  isConfigured() {
+    return FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("PASTE_");
+  },
+  init() {
+    if (!this.isConfigured()) return false;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    return true;
+  },
+  async signIn(usernameOrEmail, password) {
+    const email = usernameOrEmail.includes("@")
+      ? usernameOrEmail.trim().toLowerCase()
+      : usernameOrEmail.trim().toLowerCase() + LOGIN_EMAIL_DOMAIN;
+    return auth.signInWithEmailAndPassword(email, password);
+  },
+  async signOut() {
+    return auth.signOut();
+  },
+  onAuthChange(cb) {
+    return auth.onAuthStateChanged(cb);
+  },
+  async getUserProfile(uid) {
+    const snap = await db.collection("users").doc(uid).get();
+    return snap.exists ? { uid, ...snap.data() } : null;
+  },
+  async loadCustomers(profile) {
+    const ref = db.collection("customers");
+    const q = profile.role === "admin" ? ref : ref.where("masterRso", "==", profile.rsoName);
+    const snap = await q.get();
+    return snap.docs.map(d => ({ mobile: d.id, ...d.data() }));
+  },
+  async loadSchemes(profile) {
+    const ref = db.collection("schemes");
+    const q = profile.role === "admin" ? ref : ref.where("masterRso", "==", profile.rsoName);
+    const snap = await q.get();
+    return snap.docs.map(d => ({ acctNo: d.id, ...d.data() }));
+  },
+  async loadCampaigns(profile) {
+    const ref = db.collection("campaigns");
+    const q = profile.role === "admin" ? ref : ref.where("assignedRso", "==", profile.rsoName);
+    const snap = await q.get();
+    return snap.docs.map(d => ({ batchId: d.id, ...d.data() }));
+  },
+  async loadTeam() {
+    const snap = await db.collection("users").get();
+    return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  },
+  async loadAuditLogs() {
+    const snap = await db.collection("audit_logs").orderBy("timestamp", "desc").limit(150).get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async updateCustomerFollowup(mobile, payload) {
+    return db.collection("customers").doc(mobile).update(payload);
+  },
+  async updateSchemeFollowup(acctNo, payload) {
+    return db.collection("schemes").doc(acctNo).update(payload);
+  },
+  async updateCampaignLeads(batchId, payload) {
+    return db.collection("campaigns").doc(batchId).update(payload);
+  },
+  async deleteCampaign(batchId) {
+    return db.collection("campaigns").doc(batchId).delete();
+  },
+  async saveTeamMember(uid, data) {
+    return db.collection("users").doc(uid).set(data, { merge: true });
+  },
+  async setUserActive(uid, active) {
+    return db.collection("users").doc(uid).update({ active });
+  },
+  async batchMergeCollection(collectionName, items, idField, onProgress) {
+    const CHUNK = 350;
+    let done = 0;
+    for (let i = 0; i < items.length; i += CHUNK) {
+      const slice = items.slice(i, i + CHUNK);
+      const batch = db.batch();
+      for (const item of slice) {
+        const id = String(item[idField]);
+        const ref = db.collection(collectionName).doc(id);
+        batch.set(ref, item, { merge: true });
+      }
+      await batch.commit();
+      done += slice.length;
+      if (onProgress) onProgress(done, items.length);
+    }
+  },
+  async writeAudit(profile, action, target, details) {
+    try {
+      await db.collection("audit_logs").add({
+        actorUid: profile.uid,
+        rsoName: profile.rsoName,
+        role: profile.role,
+        action,
+        target: String(target || ""),
+        details: String(details || ""),
+        timestamp: new Date().toISOString()
+      });
+    } catch (err) {
+      console.warn("Audit log skipped:", err);
+    }
+  }
+};
+
+// =============================================================================
+// 3. APP STATE & HELPERS
+// =============================================================================
+const state = {
+  profile: null,
+  activeTab: "schemes",
+  adminRsoFilter: "ALL",
+  customers: [],
+  schemes: [],
+  campaigns: [],
+  team: [],
+  auditLogs: [],
+  // Filters & Pagination
+  schemeChip: "ACTIVE",
+  schemePage: 1,
+  custChip: "ALL",
+  custPage: 1,
+  selectedBatchId: "",
+  campPage: 1,
+  // Drawer
+  drawerSaveHandler: null,
+  // Parsed Excel buffers
+  parsedMaster: null,
+  parsedExtWb: null,
+  extAnalysis: null,
+  eventPreviewGroups: null
+};
+
+const $ = (id) => document.getElementById(id);
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function fmtMoney(n) {
+  const v = Number(n) || 0;
+  return "Rs. " + Math.round(v).toLocaleString("en-IN");
+}
+
+function cleanMob(val) {
+  if (val === null || val === undefined) return "";
+  const d = String(val).split(".")[0].replace(/\D/g, "");
+  return d.length >= 10 ? d.slice(-10) : "";
+}
+
+function normRso(val) {
+  return String(val || "").trim().toUpperCase().replace(/\s+/g, " ");
+}
+
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.add("hidden"), 3200);
+}
+
+function statusBadge(st) {
+  const s = (st || "Pending").toLowerCase();
+  if (s.includes("redeemed") || s.includes("visited") || s.includes("converted") || s.includes("will pay")) return `<span class="badge b-green">${esc(st)}</span>`;
+  if (s.includes("call again") || s.includes("interested")) return `<span class="badge b-amber">${esc(st)}</span>`;
+  if (s.includes("not reachable") || s.includes("not interested")) return `<span class="badge b-rose">${esc(st)}</span>`;
+  return `<span class="badge b-slate">${esc(st || "Pending")}</span>`;
+}
+
+function getScopedCustomers() {
+  if (state.profile.role === "admin" && state.adminRsoFilter !== "ALL") {
+    return state.customers.filter(c => (c.masterRso || "UNASSIGNED") === state.adminRsoFilter);
+  }
+  return state.customers;
+}
+
+function getScopedSchemes() {
+  if (state.profile.role === "admin" && state.adminRsoFilter !== "ALL") {
+    return state.schemes.filter(s => (s.masterRso || "UNASSIGNED") === state.adminRsoFilter);
+  }
+  return state.schemes;
+}
+
+function getScopedCampaigns() {
+  if (state.profile.role === "admin" && state.adminRsoFilter !== "ALL") {
+    return state.campaigns.filter(c => c.assignedRso === state.adminRsoFilter);
+  }
+  return state.campaigns;
+}
+
+// =============================================================================
+// 4. BOOTSTRAP & AUTHENTICATION
+// =============================================================================
+function initApp() {
+  const ok = DBAdapter.init();
+  if (!ok) {
+    $("configWarning").classList.remove("hidden");
+    $("loginBtn").disabled = true;
+    return;
+  }
+
+  DBAdapter.onAuthChange(async (user) => {
+    if (!user) {
+      state.profile = null;
+      $("appShell").classList.add("hidden");
+      $("loginView").classList.remove("hidden");
+      return;
+    }
+    try {
+      const profile = await DBAdapter.getUserProfile(user.uid);
+      if (!profile) {
+        await DBAdapter.signOut();
+        showLoginError("Your account is not linked in the Firestore 'users' collection yet. Contact Admin.");
+        return;
+      }
+      if (!profile.active) {
+        await DBAdapter.signOut();
+        showLoginError("This account has been disabled by Admin.");
+        return;
+      }
+      state.profile = profile;
+      $("loginView").classList.add("hidden");
+      $("appShell").classList.remove("hidden");
+      setupShellForRole();
+      await loadAllData();
+    } catch (err) {
+      await DBAdapter.signOut();
+      showLoginError("Sign-in check failed: " + err.message);
+    }
+  });
+}
+
+function showLoginError(msg) {
+  const el = $("loginError");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginError").classList.add("hidden");
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "Signing in...";
+  try {
+    await DBAdapter.signIn($("loginUser").value, $("loginPass").value);
+  } catch (err) {
+    showLoginError(err.message.replace("Firebase: ", ""));
+  } finally {
+    $("loginBtn").disabled = false;
+    $("loginBtn").textContent = "Sign In";
+  }
+});
+
+$("logoutBtn").addEventListener("click", () => DBAdapter.signOut());
+$("refreshBtn").addEventListener("click", () => loadAllData(true));
+$("mobileMenuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+
+function setupShellForRole() {
+  const isAdmin = state.profile.role === "admin";
+  $("userDisplayName").textContent = state.profile.rsoName;
+  $("userRolePill").textContent = isAdmin ? "ADMIN" : "RSO";
+  $("userRolePill").className = "role-pill " + (isAdmin ? "role-admin" : "role-rso");
+  $("adminNavGroup").classList.toggle("hidden", !isAdmin);
+  $("adminRsoFilter").classList.toggle("hidden", !isAdmin);
+  $("adminExportBtn").classList.toggle("hidden", !isAdmin);
+  $("deleteCampaignBtn").classList.toggle("hidden", !isAdmin);
+}
+
+async function loadAllData(showMsg = false) {
+  try {
+    const [customers, schemes, campaigns] = await Promise.all([
+      DBAdapter.loadCustomers(state.profile),
+      DBAdapter.loadSchemes(state.profile),
+      DBAdapter.loadCampaigns(state.profile)
+    ]);
+    state.customers = customers;
+    state.schemes = schemes;
+    state.campaigns = campaigns.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+
+    if (state.profile.role === "admin") {
+      state.team = await DBAdapter.loadTeam();
+      populateAdminRsoDropdown();
+      renderTeamTable();
+    }
+    updateSidebarCounts();
+    renderCurrentTab();
+    if (showMsg) showToast("Live data refreshed.");
+  } catch (err) {
+    showToast("Load error: " + err.message);
+    console.error(err);
+  }
+}
+
+function populateAdminRsoDropdown() {
+  const rsoSet = new Set();
+  state.customers.forEach(c => rsoSet.add(c.masterRso || "UNASSIGNED"));
+  state.team.filter(t => t.role === "rso").forEach(t => rsoSet.add(t.rsoName));
+  const sorted = Array.from(rsoSet).filter(Boolean).sort();
+
+  const sel = $("adminRsoFilter");
+  const cur = sel.value || "ALL";
+  sel.innerHTML = `<option value="ALL">All RSOs (Store View)</option>` +
+    sorted.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+  if (sorted.includes(cur)) sel.value = cur;
+
+  const dl = $("rsoNameSuggestions");
+  dl.innerHTML = sorted.filter(r => r !== "UNASSIGNED").map(r => `<option value="${esc(r)}"></option>`).join("");
+}
+
+$("adminRsoFilter").addEventListener("change", (e) => {
+  state.adminRsoFilter = e.target.value;
+  state.schemePage = 1;
+  state.custPage = 1;
+  state.campPage = 1;
+  updateSidebarCounts();
+  renderCurrentTab();
+});
+
+function updateSidebarCounts() {
+  const sc = getScopedSchemes();
+  const cu = getScopedCustomers();
+  const ca = getScopedCampaigns();
+  $("cntSchemes").textContent = sc.filter(s => (s.liveStatus || "").includes("Active")).length;
+  $("cntCustomers").textContent = cu.length;
+  $("cntCampaigns").textContent = ca.length;
+  $("cntVisits").textContent = cu.filter(c => c.houseVisit).length;
+  $("cntTeam").textContent = state.team.length;
+}
+
+// =============================================================================
+// 5. NAVIGATION
+// =============================================================================
+const TAB_TITLES = {
+  schemes: "Scheme Reminders",
+  customers: "My Customers",
+  campaigns: "Campaigns & Calling Lists",
+  visits: "House Visit Planner",
+  adminSync: "Sync Master Excel",
+  adminCampaign: "Event & List Builder",
+  adminTeam: "Team & Kill Switch",
+  adminAudit: "Activity Audit Log"
+};
+
+document.querySelectorAll(".nav-item").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    state.activeTab = tab;
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b === btn));
+    Object.keys(TAB_TITLES).forEach(k => {
+      const sec = $("tab-" + k);
+      if (sec) sec.classList.toggle("hidden", k !== tab);
+    });
+    $("pageHeading").textContent = TAB_TITLES[tab] || tab;
+    $("sidebar").classList.remove("open");
+    renderCurrentTab();
+  });
+});
+
+function renderCurrentTab() {
+  if (state.activeTab === "schemes") renderSchemes();
+  else if (state.activeTab === "customers") renderCustomers();
+  else if (state.activeTab === "campaigns") renderCampaigns();
+  else if (state.activeTab === "visits") renderVisits();
+  else if (state.activeTab === "adminTeam") renderTeamTable();
+  else if (state.activeTab === "adminAudit") loadAndRenderAudit();
+}
+
+// =============================================================================
+// 6. TAB 1: SCHEME REMINDERS
+// =============================================================================
+$("schemeChips").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("chip")) return;
+  $("schemeChips").querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  e.target.classList.add("active");
+  state.schemeChip = e.target.dataset.val;
+  state.schemePage = 1;
+  renderSchemes();
+});
+$("schemeSearch").addEventListener("input", () => { state.schemePage = 1; renderSchemes(); });
+$("schemeStatusFilter").addEventListener("change", () => { state.schemePage = 1; renderSchemes(); });
+
+function getFilteredSchemes() {
+  const list = getScopedSchemes();
+  const q = $("schemeSearch").value.trim().toLowerCase();
+  const stFilter = $("schemeStatusFilter").value;
+
+  return list.filter(s => {
+    const live = (s.liveStatus || "").toLowerCase();
+    const callSt = s.schemeCallStatus || "Pending";
+    if (state.schemeChip === "ACTIVE" && !live.includes("active")) return false;
+    if (state.schemeChip === "OVERDUE" && !(live.includes("active") && (Number(s.pendingDueCount) > 0))) return false;
+    if (state.schemeChip === "MATURED" && !(live.includes("mature") || live.includes("completed") || live.includes("dropped"))) return false;
+    if (state.schemeChip === "CALLBACK" && callSt !== "Call Again") return false;
+    if (stFilter !== "ALL" && callSt !== stFilter) return false;
+
+    if (q) {
+      const hay = `${s.customerName || ""} ${s.mobile || ""} ${s.acctNo || ""} ${s.schemeRemarks || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => (Number(b.pendingDueCount) || 0) - (Number(a.pendingDueCount) || 0) || (a.nextDueDate || "9999").localeCompare(b.nextDueDate || "9999"));
+}
+
+function renderSchemes() {
+  const all = getScopedSchemes();
+  const activeCount = all.filter(s => (s.liveStatus || "").includes("Active")).length;
+  const overdueCount = all.filter(s => (s.liveStatus || "").includes("Active") && Number(s.pendingDueCount) > 0).length;
+  const maturedCount = all.filter(s => {
+    const l = (s.liveStatus || "").toLowerCase();
+    return l.includes("mature") || l.includes("completed") || l.includes("dropped");
+  }).length;
+  const monthlyVal = all.filter(s => (s.liveStatus || "").includes("Active")).reduce((sum, s) => sum + (Number(s.installmentAmt) || 0), 0);
+
+  $("schemeKpis").innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Active Schemes</div><div class="kpi-val">${activeCount}</div><div class="kpi-sub">Monthly: ${fmtMoney(monthlyVal)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Installments Overdue</div><div class="kpi-val" style="color:var(--amber)">${overdueCount}</div><div class="kpi-sub">Priority reminders</div></div>
+    <div class="kpi-card"><div class="kpi-label">Matured / Verify</div><div class="kpi-val" style="color:var(--teal)">${maturedCount}</div><div class="kpi-sub">Ready for redemption check</div></div>
+    <div class="kpi-card"><div class="kpi-label">Total Ledger</div><div class="kpi-val">${all.length}</div><div class="kpi-sub">All-time tracked accounts</div></div>
+  `;
+
+  const rows = getFilteredSchemes();
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  state.schemePage = Math.min(state.schemePage, totalPages);
+  const slice = rows.slice((state.schemePage - 1) * PAGE_SIZE, state.schemePage * PAGE_SIZE);
+
+  const tb = $("schemeTbody");
+  if (!slice.length) {
+    tb.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:26px; color:var(--text-muted);">No schemes match this filter.</td></tr>`;
+  } else {
+    tb.innerHTML = slice.map(s => {
+      const liveBadge = (s.liveStatus || "").includes("Active")
+        ? `<span class="badge b-teal">Active</span>`
+        : `<span class="badge b-amber">${esc(s.liveStatus || "Closed")}</span>`;
+      const dueHighlight = Number(s.pendingDueCount) > 0 ? `<span class="badge b-rose">${s.pendingDueCount} due</span>` : `<span style="color:var(--text-muted)">0</span>`;
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${esc(s.customerName)}</div>
+            <a class="call-link mono" href="tel:${esc(s.mobile)}">${esc(s.mobile)}</a>
+            ${state.profile.role === "admin" ? `<div style="font-size:11px; color:var(--text-muted)">RSO: ${esc(s.masterRso || "Unassigned")}</div>` : ""}
+          </td>
+          <td class="mono">${esc(s.acctNo)}</td>
+          <td>${esc(s.schemeType || "-")}</td>
+          <td class="num">${fmtMoney(s.installmentAmt)}</td>
+          <td class="num">${esc(s.installmentsPaid !== "" && s.installmentsPaid !== undefined ? s.installmentsPaid : "-")} / ${dueHighlight}</td>
+          <td class="mono">${esc(s.nextDueDate || s.maturityDate || "-")}</td>
+          <td>${liveBadge}</td>
+          <td>
+            ${statusBadge(s.schemeCallStatus || "Pending")}
+            ${s.schemeRemarks ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:3px; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.schemeRemarks)}</div>` : ""}
+            ${s.schemeNextFollowUp ? `<div style="font-size:11px; color:var(--amber);">Next: ${esc(s.schemeNextFollowUp)}</div>` : ""}
+          </td>
+          <td><button class="btn btn-secondary btn-sm" onclick="openSchemeDrawer('${esc(s.acctNo)}')">Update</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  renderPager("schemePager", rows.length, state.schemePage, totalPages, (p) => { state.schemePage = p; renderSchemes(); });
+}
+
+window.openSchemeDrawer = function(acctNo) {
+  const s = state.schemes.find(x => x.acctNo === acctNo);
+  if (!s) return;
+  $("drawerTitle").textContent = s.customerName || "Scheme Account";
+  $("drawerSub").innerHTML = `GHS #${esc(s.acctNo)} &bull; <a class="call-link mono" href="tel:${esc(s.mobile)}">${esc(s.mobile)}</a>`;
+  $("drawerBody").innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-box"><div class="dl">Monthly Amount</div><div class="dv">${fmtMoney(s.installmentAmt)}</div></div>
+      <div class="detail-box"><div class="dl">Paid / Pending Due</div><div class="dv">${esc(s.installmentsPaid ?? "-")} paid / ${esc(s.pendingDueCount ?? 0)} due</div></div>
+      <div class="detail-box"><div class="dl">Enrolment Date</div><div class="dv mono">${esc(s.enrolmentDate || "-")}</div></div>
+      <div class="detail-box"><div class="dl">Next Due / Maturity</div><div class="dv mono">${esc(s.nextDueDate || s.maturityDate || "-")}</div></div>
+      <div class="detail-box"><div class="dl">Scheme Status</div><div class="dv">${esc(s.liveStatus || "-")}</div></div>
+      <div class="detail-box"><div class="dl">Assigned RSO</div><div class="dv">${esc(s.masterRso || "-")}</div></div>
+    </div>
+    <div class="form-group">
+      <label>Call Status</label>
+      <select id="dSchStatus">
+        ${["Pending", "Called - Will Pay", "Call Again", "Not Reachable", "Redeemed / Closed"].map(o =>
+          `<option value="${o}" ${(s.schemeCallStatus || "Pending") === o ? "selected" : ""}>${o}</option>`
+        ).join("")}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Next Follow-Up Date</label>
+      <input id="dSchDate" type="date" value="${esc(s.schemeNextFollowUp || "")}" />
+    </div>
+    <div class="form-group">
+      <label>Remarks</label>
+      <textarea id="dSchRemarks" placeholder="e.g. Paying 9th installment on Sunday...">${esc(s.schemeRemarks || "")}</textarea>
+    </div>
+  `;
+  openDrawer(async () => {
+    const payload = {
+      schemeCallStatus: $("dSchStatus").value,
+      schemeNextFollowUp: $("dSchDate").value,
+      schemeRemarks: $("dSchRemarks").value.trim(),
+      lastContactedAt: new Date().toISOString(),
+      updatedBy: state.profile.rsoName
+    };
+    await DBAdapter.updateSchemeFollowup(acctNo, payload);
+    Object.assign(s, payload);
+    await DBAdapter.writeAudit(state.profile, "SCHEME_UPDATE", acctNo, `${s.customerName}: ${payload.schemeCallStatus} | ${payload.schemeRemarks}`);
+    showToast("Scheme follow-up saved.");
+    renderSchemes();
+  });
+};
+
+// =============================================================================
+// 7. TAB 2: MY CUSTOMERS
+// =============================================================================
+$("custChips").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("chip")) return;
+  $("custChips").querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  e.target.classList.add("active");
+  state.custChip = e.target.dataset.val;
+  state.custPage = 1;
+  renderCustomers();
+});
+$("custSearch").addEventListener("input", () => { state.custPage = 1; renderCustomers(); });
+$("custSort").addEventListener("change", () => { state.custPage = 1; renderCustomers(); });
+$("custCallFilter").addEventListener("change", () => { state.custPage = 1; renderCustomers(); });
+
+function getFilteredCustomers() {
+  const list = getScopedCustomers();
+  const q = $("custSearch").value.trim().toLowerCase();
+  const callF = $("custCallFilter").value;
+  const sortMode = $("custSort").value;
+
+  const filtered = list.filter(c => {
+    const callSt = c.callStatus || "Pending";
+    if (state.custChip === "DIAMOND" && !c.diamondBuyer) return false;
+    if (state.custChip === "ACTIVE_GHS" && !(Number(c.activeGhsCount) > 0)) return false;
+    if (state.custChip === "CALLBACK" && !(callSt === "Call Again" || c.nextFollowUp)) return false;
+    if (state.custChip === "HOUSE_VISIT" && !c.houseVisit) return false;
+    if (callF !== "ALL" && callSt !== callF) return false;
+
+    if (q) {
+      const hay = `${c.name || ""} ${c.mobile || ""} ${c.pincode || ""} ${c.categories || ""} ${c.remarks || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sortMode === "SPEND_DESC") return (Number(b.netSpend) || 0) - (Number(a.netSpend) || 0);
+    if (sortMode === "LAST_SALE_DESC") return (b.lastSaleDate || "").localeCompare(a.lastSaleDate || "");
+    if (sortMode === "BILLS_DESC") return (Number(b.billCount) || 0) - (Number(a.billCount) || 0);
+    if (sortMode === "FOLLOWUP_ASC") return (a.nextFollowUp || "9999").localeCompare(b.nextFollowUp || "9999");
+    return (a.name || "").localeCompare(b.name || "");
+  });
+  return filtered;
+}
+
+function renderCustomers() {
+  const all = getScopedCustomers();
+  const totalSpend = all.reduce((s, c) => s + (Number(c.netSpend) || 0), 0);
+  const diamondCnt = all.filter(c => c.diamondBuyer).length;
+  const visitCnt = all.filter(c => c.houseVisit).length;
+
+  $("custKpis").innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Mapped Customers</div><div class="kpi-val">${all.length}</div><div class="kpi-sub">Real store buyers &amp; GHS</div></div>
+    <div class="kpi-card"><div class="kpi-label">Lifetime Net Spend</div><div class="kpi-val">${fmtMoney(totalSpend)}</div><div class="kpi-sub">Net of GRN/Cancellations</div></div>
+    <div class="kpi-card"><div class="kpi-label">Diamond Buyers</div><div class="kpi-val" style="color:var(--accent)">${diamondCnt}</div><div class="kpi-sub">Ready for Diamond Expo</div></div>
+    <div class="kpi-card"><div class="kpi-label">House Visit Shortlist</div><div class="kpi-val" style="color:var(--teal)">${visitCnt}</div><div class="kpi-sub">Scheduled / shortlisted</div></div>
+  `;
+
+  const rows = getFilteredCustomers();
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  state.custPage = Math.min(state.custPage, totalPages);
+  const slice = rows.slice((state.custPage - 1) * PAGE_SIZE, state.custPage * PAGE_SIZE);
+
+  const tb = $("custTbody");
+  if (!slice.length) {
+    tb.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:26px; color:var(--text-muted);">No customers match this filter.</td></tr>`;
+  } else {
+    tb.innerHTML = slice.map(c => `
+      <tr class="clickable-row" onclick="openCustomerDrawer('${esc(c.mobile)}')">
+        <td>
+          <div style="font-weight:600;">${esc(c.name || "Unknown")} ${c.houseVisit ? `<span class="badge b-teal" style="margin-left:4px;">Visit</span>` : ""}</div>
+          <a class="call-link mono" href="tel:${esc(c.mobile)}" onclick="event.stopPropagation()">${esc(c.mobile)}</a>
+          ${c.pincode ? `<span style="font-size:11px; color:var(--text-muted); margin-left:6px;">PIN ${esc(c.pincode)}</span>` : ""}
+        </td>
+        <td><span class="badge b-slate">${esc(c.masterRso || "Unassigned")}</span></td>
+        <td style="font-size:12px;">${esc(c.customerStatus || "-")}</td>
+        <td class="num">${Number(c.billCount) || 0}</td>
+        <td class="num" style="font-weight:600;">${fmtMoney(c.netSpend)}</td>
+        <td class="mono">${esc(c.lastSaleDate || "-")}</td>
+        <td style="font-size:12px;">
+          ${c.diamondBuyer ? `<span class="badge b-blue">Diamond</span> ` : ""}
+          <span style="color:var(--text-secondary)">${esc(c.categories || "-")}</span>
+        </td>
+        <td>
+          ${statusBadge(c.callStatus || "Pending")}
+          ${c.remarks ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:3px; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(c.remarks)}</div>` : ""}
+          ${c.nextFollowUp ? `<div style="font-size:11px; color:var(--amber);">Next: ${esc(c.nextFollowUp)}</div>` : ""}
+        </td>
+        <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); openCustomerDrawer('${esc(c.mobile)}')">Open</button></td>
+      </tr>
+    `).join("");
+  }
+
+  renderPager("custPager", rows.length, state.custPage, totalPages, (p) => { state.custPage = p; renderCustomers(); });
+}
+
+window.openCustomerDrawer = function(mobile) {
+  const c = state.customers.find(x => x.mobile === mobile);
+  if (!c) return;
+  const linkedSchemes = state.schemes.filter(s => s.mobile === mobile);
+
+  $("drawerTitle").textContent = c.name || "Customer Profile";
+  $("drawerSub").innerHTML = `<a class="call-link mono" href="tel:${esc(c.mobile)}">${esc(c.mobile)}</a> &bull; Owner: ${esc(c.masterRso || "Unassigned")}`;
+  $("drawerBody").innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-box"><div class="dl">Lifetime Net Spend</div><div class="dv">${fmtMoney(c.netSpend)}</div></div>
+      <div class="detail-box"><div class="dl">Total Bills</div><div class="dv">${Number(c.billCount) || 0}</div></div>
+      <div class="detail-box"><div class="dl">First / Last Sale</div><div class="dv mono" style="font-size:12px;">${esc(c.firstSaleDate || "-")} / ${esc(c.lastSaleDate || "-")}</div></div>
+      <div class="detail-box"><div class="dl">Pincode</div><div class="dv mono">${esc(c.pincode || "-")}</div></div>
+      <div class="detail-box" style="grid-column:span 2;"><div class="dl">Categories Bought</div><div class="dv">${esc(c.categories || "None")}</div></div>
+      <div class="detail-box" style="grid-column:span 2;"><div class="dl">Lifecycle &amp; Schemes (${linkedSchemes.length})</div><div class="dv" style="font-size:12.5px;">${esc(c.customerStatus || "-")}</div></div>
+    </div>
+
+    ${linkedSchemes.length ? `
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-secondary); margin-bottom:6px;">Linked GHS Accounts</div>
+        ${linkedSchemes.map(s => `
+          <div style="background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:6px; padding:8px 10px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; gap:8px;">
+            <div><strong class="mono">${esc(s.acctNo)}</strong> (${esc(s.schemeType || "GHS")})<br/><span style="color:var(--text-secondary)">${fmtMoney(s.installmentAmt)}/mo &bull; Paid: ${esc(s.installmentsPaid ?? "-")}</span></div>
+            <div><span class="badge ${(s.liveStatus || "").includes("Active") ? "b-teal" : "b-amber"}">${esc(s.liveStatus || "-")}</span></div>
+          </div>
+        `).join("")}
+      </div>
+    ` : ""}
+
+    <div class="form-group">
+      <label>Call Status</label>
+      <select id="dCustStatus">
+        ${["Pending", "Call Again", "Interested", "Not Reachable", "Visited Store"].map(o =>
+          `<option value="${o}" ${(c.callStatus || "Pending") === o ? "selected" : ""}>${o}</option>`
+        ).join("")}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Next Follow-Up Date</label>
+      <input id="dCustFollowUp" type="date" value="${esc(c.nextFollowUp || "")}" />
+    </div>
+    <div class="form-group">
+      <label>Call Remarks</label>
+      <textarea id="dCustRemarks" placeholder="Notes from call...">${esc(c.remarks || "")}</textarea>
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:14px;">
+      <label class="checkbox-inline" style="margin-bottom:10px; font-weight:600; color:var(--teal);">
+        <input id="dCustVisit" type="checkbox" ${c.houseVisit ? "checked" : ""} />
+        <span>Shortlist for House Visit Planner</span>
+      </label>
+      <div class="form-group">
+        <label>Planned / Completed Visit Date</label>
+        <input id="dCustVisitDate" type="date" value="${esc(c.houseVisitDate || "")}" />
+      </div>
+      <div class="form-group">
+        <label>House Visit Notes / Address / Outcome</label>
+        <textarea id="dCustVisitNotes" placeholder="Landmark, family occasion, visited outcome...">${esc(c.houseVisitNotes || "")}</textarea>
+      </div>
+    </div>
+  `;
+
+  openDrawer(async () => {
+    const payload = {
+      callStatus: $("dCustStatus").value,
+      nextFollowUp: $("dCustFollowUp").value,
+      remarks: $("dCustRemarks").value.trim(),
+      houseVisit: $("dCustVisit").checked,
+      houseVisitDate: $("dCustVisitDate").value,
+      houseVisitNotes: $("dCustVisitNotes").value.trim(),
+      lastContactedAt: new Date().toISOString(),
+      updatedBy: state.profile.rsoName
+    };
+    await DBAdapter.updateCustomerFollowup(mobile, payload);
+    Object.assign(c, payload);
+    await DBAdapter.writeAudit(state.profile, "CUSTOMER_UPDATE", mobile, `${c.name}: ${payload.callStatus}${payload.houseVisit ? " [HouseVisit]" : ""} | ${payload.remarks}`);
+    showToast("Customer updated.");
+    updateSidebarCounts();
+    renderCurrentTab();
+  });
+};
+
+// =============================================================================
+// 8. TAB 3: CAMPAIGNS & CALLING LISTS
+// =============================================================================
+$("campaignSelect").addEventListener("change", (e) => {
+  state.selectedBatchId = e.target.value;
+  state.campPage = 1;
+  renderCampaignLeads();
+});
+$("campSearch").addEventListener("input", () => { state.campPage = 1; renderCampaignLeads(); });
+$("campStatusFilter").addEventListener("change", () => { state.campPage = 1; renderCampaignLeads(); });
+
+$("deleteCampaignBtn").addEventListener("click", async () => {
+  if (!state.selectedBatchId || state.profile.role !== "admin") return;
+  if (!confirm("Delete this campaign batch permanently?")) return;
+  await DBAdapter.deleteCampaign(state.selectedBatchId);
+  await DBAdapter.writeAudit(state.profile, "CAMPAIGN_DELETE", state.selectedBatchId, "Deleted campaign batch");
+  state.campaigns = state.campaigns.filter(c => c.batchId !== state.selectedBatchId);
+  state.selectedBatchId = "";
+  updateSidebarCounts();
+  renderCampaigns();
+  showToast("Campaign batch deleted.");
+});
+
+function renderCampaigns() {
+  const list = getScopedCampaigns();
+  const sel = $("campaignSelect");
+  if (!list.length) {
+    sel.innerHTML = `<option value="">No campaigns assigned yet</option>`;
+    $("campaignMeta").classList.add("hidden");
+    $("campTbody").innerHTML = `<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">No campaigns or calling batches found. Admin can push lists from "Event &amp; List Builder".</td></tr>`;
+    $("campPager").innerHTML = "";
+    return;
+  }
+
+  sel.innerHTML = list.map(b => {
+    const total = (b.leads || []).length;
+    const called = b.calledCount || 0;
+    const label = state.profile.role === "admin"
+      ? `${b.campaignName} — ${b.assignedRso} (${called}/${total})`
+      : `${b.campaignName} (${called}/${total} called)`;
+    return `<option value="${esc(b.batchId)}">${esc(label)}</option>`;
+  }).join("");
+
+  if (!list.some(b => b.batchId === state.selectedBatchId)) {
+    state.selectedBatchId = list[0].batchId;
+  }
+  sel.value = state.selectedBatchId;
+  renderCampaignLeads();
+}
+
+function renderCampaignLeads() {
+  const batch = state.campaigns.find(b => b.batchId === state.selectedBatchId);
+  if (!batch) return;
+  const leads = batch.leads || [];
+  const called = leads.filter(l => l.status && l.status !== "Pending").length;
+
+  $("campaignMeta").classList.remove("hidden");
+  $("campaignMeta").innerHTML = `
+    <strong>${esc(batch.campaignName)}</strong> &bull; RSO: <strong>${esc(batch.assignedRso)}</strong> &bull;
+    Type: <span class="badge b-blue">${esc(batch.type || "List")}</span> &bull;
+    Progress: <strong>${called} / ${leads.length}</strong> worked
+  `;
+
+  const q = $("campSearch").value.trim().toLowerCase();
+  const stF = $("campStatusFilter").value;
+
+  const filtered = leads.map((l, idx) => ({ ...l, _idx: idx })).filter(l => {
+    const st = l.status || "Pending";
+    if (stF !== "ALL" && st !== stF) return false;
+    if (q) {
+      const hay = `${l.name || ""} ${l.mobile || ""} ${l.info || ""} ${l.remarks || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  state.campPage = Math.min(state.campPage, totalPages);
+  const slice = filtered.slice((state.campPage - 1) * PAGE_SIZE, state.campPage * PAGE_SIZE);
+
+  const tb = $("campTbody");
+  if (!slice.length) {
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No leads match this filter.</td></tr>`;
+  } else {
+    tb.innerHTML = slice.map(l => `
+      <tr>
+        <td style="color:var(--text-muted)">${l._idx + 1}</td>
+        <td>
+          <div style="font-weight:600;">${esc(l.name || "Unknown")}</div>
+          <a class="call-link mono" href="tel:${esc(l.mobile)}">${esc(l.mobile)}</a>
+        </td>
+        <td style="font-size:12px; color:var(--text-secondary); max-width:240px;">${esc(l.info || "-")}</td>
+        <td><span class="badge ${l.sourceTag === "Master Customer" ? "b-teal" : "b-slate"}">${esc(l.sourceTag || "Lead")}</span></td>
+        <td>${statusBadge(l.status || "Pending")}</td>
+        <td>
+          ${l.remarks ? `<div style="font-size:12px;">${esc(l.remarks)}</div>` : `<span style="color:var(--text-muted); font-size:12px;">-</span>`}
+          ${l.nextFollowUp ? `<div style="font-size:11px; color:var(--amber);">Next: ${esc(l.nextFollowUp)}</div>` : ""}
+        </td>
+        <td><button class="btn btn-secondary btn-sm" onclick="openLeadDrawer('${esc(batch.batchId)}', ${l._idx})">Log Call</button></td>
+      </tr>
+    `).join("");
+  }
+
+  renderPager("campPager", filtered.length, state.campPage, totalPages, (p) => { state.campPage = p; renderCampaignLeads(); });
+}
+
+window.openLeadDrawer = function(batchId, idx) {
+  const batch = state.campaigns.find(b => b.batchId === batchId);
+  if (!batch || !batch.leads[idx]) return;
+  const l = batch.leads[idx];
+
+  $("drawerTitle").textContent = l.name || "Campaign Lead";
+  $("drawerSub").innerHTML = `${esc(batch.campaignName)} &bull; <a class="call-link mono" href="tel:${esc(l.mobile)}">${esc(l.mobile)}</a>`;
+  $("drawerBody").innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-box"><div class="dl">Source Tag</div><div class="dv">${esc(l.sourceTag || "Cold Lead")}</div></div>
+      <div class="detail-box"><div class="dl">Assigned RSO</div><div class="dv">${esc(batch.assignedRso)}</div></div>
+      <div class="detail-box" style="grid-column:span 2;"><div class="dl">Details / Area / Spend</div><div class="dv" style="font-size:12.5px;">${esc(l.info || "-")}</div></div>
+    </div>
+    <div class="form-group">
+      <label>Lead Status</label>
+      <select id="dLeadStatus">
+        ${["Pending", "Call Again", "Interested", "Not Reachable", "Not Interested", "Visited / Converted"].map(o =>
+          `<option value="${o}" ${(l.status || "Pending") === o ? "selected" : ""}>${o}</option>`
+        ).join("")}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Next Follow-Up Date</label>
+      <input id="dLeadDate" type="date" value="${esc(l.nextFollowUp || "")}" />
+    </div>
+    <div class="form-group">
+      <label>Remarks</label>
+      <textarea id="dLeadRemarks" placeholder="Call outcome, interest, or visit plan...">${esc(l.remarks || "")}</textarea>
+    </div>
+  `;
+
+  openDrawer(async () => {
+    const updatedLeads = batch.leads.map((item, i) => i === idx ? {
+      ...item,
+      status: $("dLeadStatus").value,
+      nextFollowUp: $("dLeadDate").value,
+      remarks: $("dLeadRemarks").value.trim(),
+      updatedAt: new Date().toISOString()
+    } : item);
+    const calledCount = updatedLeads.filter(x => x.status && x.status !== "Pending").length;
+    const payload = {
+      leads: updatedLeads,
+      calledCount,
+      updatedAt: new Date().toISOString(),
+      updatedBy: state.profile.rsoName
+    };
+    await DBAdapter.updateCampaignLeads(batchId, payload);
+    batch.leads = updatedLeads;
+    batch.calledCount = calledCount;
+    await DBAdapter.writeAudit(state.profile, "CAMPAIGN_CALL", l.mobile, `${batch.campaignName}: ${$("dLeadStatus").value} | ${$("dLeadRemarks").value.trim()}`);
+    showToast("Lead call logged.");
+    renderCampaigns();
+  });
+};
+
+// =============================================================================
+// 9. TAB 4: HOUSE VISIT PLANNER
+// =============================================================================
+function renderVisits() {
+  const list = getScopedCustomers()
+    .filter(c => c.houseVisit)
+    .sort((a, b) => (a.houseVisitDate || "9999").localeCompare(b.houseVisitDate || "9999"));
+
+  const tb = $("visitTbody");
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">No customers shortlisted for house visits yet. Open any customer in "My Customers" and check "Shortlist for House Visit Planner".</td></tr>`;
+    return;
+  }
+  tb.innerHTML = list.map(c => `
+    <tr>
+      <td class="mono" style="font-weight:600; color:var(--teal);">${esc(c.houseVisitDate || "Not scheduled")}</td>
+      <td>
+        <div style="font-weight:600;">${esc(c.name)}</div>
+        <a class="call-link mono" href="tel:${esc(c.mobile)}">${esc(c.mobile)}</a>
+      </td>
+      <td><span class="badge b-slate">${esc(c.masterRso || "-")}</span></td>
+      <td class="mono">${esc(c.pincode || "-")}</td>
+      <td class="num">${fmtMoney(c.netSpend)}</td>
+      <td style="font-size:12.5px; color:var(--text-secondary); max-width:260px;">${esc(c.houseVisitNotes || c.remarks || "-")}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick="openCustomerDrawer('${esc(c.mobile)}')">Edit Visit</button></td>
+    </tr>
+  `).join("");
+}
+
+// =============================================================================
+// 10. ADMIN TAB 1: SYNC MASTER EXCEL
+// =============================================================================
+function setupDropzone(zoneId, inputId, onFile) {
+  const zone = $(zoneId);
+  const input = $(inputId);
+  zone.addEventListener("click", () => input.click());
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+  });
+  input.addEventListener("change", () => {
+    if (input.files[0]) onFile(input.files[0]);
+    input.value = "";
+  });
+}
+
+setupDropzone("masterDropzone", "masterFileInput", async (file) => {
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    if (!wb.SheetNames.includes("Customer_Master")) {
+      showToast("Error: 'Customer_Master' tab not found in this Excel file.");
+      return;
+    }
+    const custRaw = XLSX.utils.sheet_to_json(wb.Sheets["Customer_Master"], { defval: "" });
+    const schRaw = wb.SheetNames.includes("Scheme_Ledger")
+      ? XLSX.utils.sheet_to_json(wb.Sheets["Scheme_Ledger"], { defval: "" })
+      : [];
+
+    const customers = custRaw.map(r => {
+      const mobile = cleanMob(r["Mobile_No"]);
+      if (!mobile) return null;
+      return {
+        mobile,
+        name: String(r["Customer_Name"] || "").trim(),
+        masterRso: normRso(r["Master_RSO"]),
+        ownershipState: String(r["Ownership_State"] || "").trim(),
+        previousRso: normRso(r["Previous_RSO"]),
+        customerStatus: String(r["Customer_Status"] || "").trim(),
+        activeGhsCount: Number(r["Active_GHS_Count"]) || 0,
+        activeGhsMonthly: Number(r["Active_GHS_Monthly"]) || 0,
+        totalGhsAccounts: Number(r["Total_GHS_Accounts"]) || 0,
+        billCount: Number(r["Bill_Count"]) || 0,
+        netSpend: Number(r["Net_Spend"]) || 0,
+        firstSaleDate: String(r["First_Sale_Date"] || "").trim(),
+        lastSaleDate: String(r["Last_Sale_Date"] || "").trim(),
+        categories: String(r["Categories_Bought"] || "").trim(),
+        diamondBuyer: String(r["Diamond_Buyer"] || "").trim().toLowerCase() === "yes",
+        pincode: String(r["Pincode"] || "").replace(/\.0$/, "").trim(),
+        syncedAt: new Date().toISOString()
+      };
+    }).filter(Boolean);
+
+    const schemes = schRaw.map(r => {
+      const acctNo = String(r["GHSAccount_No"] || "").replace(/\D/g, "");
+      if (!acctNo) return null;
+      return {
+        acctNo,
+        mobile: cleanMob(r["Mobile_No"]),
+        customerName: String(r["Customer_Name"] || "").trim(),
+        masterRso: normRso(r["Master_RSO"]),
+        schemeType: String(r["Scheme_Type"] || "").trim(),
+        enrolmentDate: String(r["Enrolment_Date"] || "").trim(),
+        maturityDate: String(r["Maturity_Date"] || "").trim(),
+        installmentAmt: Number(r["Installment_Amt"]) || 0,
+        installmentsPaid: r["Installments_Paid"] === "" ? "" : Number(r["Installments_Paid"]),
+        pendingDueCount: r["Pending_Due_Count"] === "" ? 0 : Number(r["Pending_Due_Count"]),
+        nextDueDate: String(r["Next_Due_Date"] || "").trim(),
+        originalRso: normRso(r["Original_GHS_RSO"]),
+        liveStatus: String(r["Live_Scheme_Status"] || "").trim(),
+        syncedAt: new Date().toISOString()
+      };
+    }).filter(Boolean);
+
+    state.parsedMaster = { fileName: file.name, customers, schemes };
+    const mappedCusts = customers.filter(c => c.masterRso);
+    const mappedSchemes = schemes.filter(s => s.masterRso);
+
+    $("syncPreviewBox").classList.remove("hidden");
+    $("syncPreviewKpis").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">File Loaded</div><div class="kpi-val" style="font-size:15px;">${esc(file.name)}</div><div class="kpi-sub">Ready for safe merge</div></div>
+      <div class="kpi-card"><div class="kpi-label">Mapped Customers</div><div class="kpi-val" style="color:var(--teal)">${mappedCusts.length}</div><div class="kpi-sub">Out of ${customers.length} total</div></div>
+      <div class="kpi-card"><div class="kpi-label">Mapped Schemes</div><div class="kpi-val">${mappedSchemes.length}</div><div class="kpi-sub">Out of ${schemes.length} total</div></div>
+      <div class="kpi-card"><div class="kpi-label">Unmapped Pending</div><div class="kpi-val" style="color:var(--amber)">${customers.length - mappedCusts.length}</div><div class="kpi-sub">Subin / Relieved history</div></div>
+    `;
+    $("syncProgressBar").style.width = "0%";
+    $("syncStatusText").textContent = "Preview ready. Choose Safe Test Mode or Full Push, then click Push to Live Firestore.";
+  } catch (err) {
+    showToast("Failed to read Excel: " + err.message);
+  }
+});
+
+$("pushMasterBtn").addEventListener("click", async () => {
+  if (!state.parsedMaster) return;
+  const testMode = $("syncTestMode").checked;
+  const includeUnmapped = $("syncIncludeUnmapped").checked;
+
+  let custList = includeUnmapped
+    ? state.parsedMaster.customers
+    : state.parsedMaster.customers.filter(c => c.masterRso);
+
+  if (testMode) {
+    // Pick up to 30 mapped customers prioritizing active logged-in RSOs like ABISHEK ARUL so testing is immediate
+    const abishekFirst = custList.filter(c => c.masterRso === "ABISHEK ARUL").slice(0, 15);
+    const others = custList.filter(c => c.masterRso !== "ABISHEK ARUL").slice(0, 15);
+    custList = [...abishekFirst, ...others];
+  }
+
+  const mobSet = new Set(custList.map(c => c.mobile));
+  const schList = state.parsedMaster.schemes.filter(s => mobSet.has(s.mobile));
+
+  $("pushMasterBtn").disabled = true;
+  try {
+    $("syncStatusText").textContent = `Syncing ${custList.length} customers...`;
+    await DBAdapter.batchMergeCollection("customers", custList, "mobile", (done, total) => {
+      const pct = Math.round((done / Math.max(1, total + schList.length)) * 100);
+      $("syncProgressBar").style.width = pct + "%";
+      $("syncStatusText").textContent = `Synced ${done} / ${total} customers...`;
+    });
+
+    $("syncStatusText").textContent = `Syncing ${schList.length} schemes...`;
+    await DBAdapter.batchMergeCollection("schemes", schList, "acctNo", (done, total) => {
+      const pct = Math.round(((custList.length + done) / Math.max(1, custList.length + total)) * 100);
+      $("syncProgressBar").style.width = pct + "%";
+      $("syncStatusText").textContent = `Synced ${done} / ${total} schemes...`;
+    });
+
+    await DBAdapter.writeAudit(state.profile, "MASTER_SYNC", state.parsedMaster.fileName,
+      `${testMode ? "[TEST MODE] " : "[FULL] "}Synced ${custList.length} customers & ${schList.length} schemes`);
+    $("syncProgressBar").style.width = "100%";
+    $("syncStatusText").textContent = `Done! Synced ${custList.length} customers and ${schList.length} schemes cleanly without touching RSO remarks.`;
+    showToast("Master sync completed!");
+    await loadAllData();
+  } catch (err) {
+    $("syncStatusText").textContent = "Error: " + err.message;
+    showToast("Sync error: " + err.message);
+  } finally {
+    $("pushMasterBtn").disabled = false;
+  }
+});
+
+// =============================================================================
+// 11. ADMIN TAB 2: EVENT & EXTERNAL LIST BUILDER
+// =============================================================================
+$("evPreviewBtn").addEventListener("click", () => {
+  const cat = $("evCategory").value;
+  const minSpend = Number($("evMinSpend").value) || 0;
+
+  const matched = state.customers.filter(c => {
+    if (!c.masterRso) return false;
+    if ((Number(c.netSpend) || 0) < minSpend) return false;
+    const cats = (c.categories || "").toLowerCase();
+    if (cat === "DIAMOND") return c.diamondBuyer || cats.includes("studded");
+    if (cat === "PLAIN") return cats.includes("plain");
+    if (cat === "CS") return cats.includes("color");
+    if (cat === "PLATINUM") return cats.includes("platinum");
+    if (cat === "ACTIVE_GHS") return Number(c.activeGhsCount) > 0;
+    return true;
+  });
+
+  const groups = {};
+  matched.forEach(c => {
+    if (!groups[c.masterRso]) groups[c.masterRso] = [];
+    groups[c.masterRso].push(c);
+  });
+  state.eventPreviewGroups = groups;
+
+  const summary = Object.entries(groups)
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([r, arr]) => `${r}: ${arr.length}`)
+    .join(" | ");
+
+  $("evPreviewText").innerHTML = matched.length
+    ? `<strong>${matched.length} customers matched across ${Object.keys(groups).length} RSOs:</strong><br/>${esc(summary)}`
+    : "No customers in live Firestore match this filter yet (sync Master first).";
+  $("evPushBtn").disabled = matched.length === 0;
+});
+
+$("evPushBtn").addEventListener("click", async () => {
+  const name = $("evName").value.trim();
+  if (!name) { showToast("Enter a Campaign / Event Name first."); return; }
+  if (!state.eventPreviewGroups) return;
+
+  $("evPushBtn").disabled = true;
+  try {
+    const docs = buildCampaignBatchDocs(name, "Event (Master)", state.eventPreviewGroups, (c) => ({
+      name: c.name,
+      mobile: c.mobile,
+      info: `${fmtMoney(c.netSpend)} | ${c.billCount || 0} bills | ${c.categories || ""}`,
+      sourceTag: "Master Customer",
+      status: "Pending",
+      remarks: "",
+      nextFollowUp: ""
+    }));
+    await DBAdapter.batchMergeCollection("campaigns", docs, "batchId");
+    await DBAdapter.writeAudit(state.profile, "EVENT_PUSH", name, `Pushed ${docs.length} RSO event batches`);
+    showToast(`Event "${name}" pushed to RSOs!`);
+    await loadAllData();
+  } catch (err) {
+    showToast("Push failed: " + err.message);
+  } finally {
+    $("evPushBtn").disabled = false;
+  }
+});
+
+// Mode B: External List Upload (ABM / WOT / MDM)
+setupDropzone("extDropzone", "extFileInput", async (file) => {
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    state.parsedExtWb = wb;
+    if (!$("extName").value.trim()) {
+      $("extName").value = file.name.replace(/\.[^.]+$/, "").slice(0, 32);
+    }
+    $("extSheetSel").innerHTML = wb.SheetNames.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    $("extConfigArea").classList.remove("hidden");
+    $("extSplitBox").classList.add("hidden");
+    populateExtColumns();
+  } catch (err) {
+    showToast("Could not read file: " + err.message);
+  }
+});
+
+$("extSheetSel").addEventListener("change", populateExtColumns);
+
+function populateExtColumns() {
+  const wb = state.parsedExtWb;
+  if (!wb) return;
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[$("extSheetSel").value], { defval: "" });
+  const cols = rows.length ? Object.keys(rows[0]) : [];
+  const opts = cols.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  $("extMobCol").innerHTML = opts;
+  $("extNameCol").innerHTML = opts;
+  $("extInfoCol").innerHTML = `<option value="">(None)</option>` + opts;
+
+  // Smart column guessing
+  const pick = (sel, patterns) => {
+    const hit = cols.find(c => patterns.some(p => c.toLowerCase().includes(p)));
+    if (hit) sel.value = hit;
+  };
+  pick($("extMobCol"), ["mobile", "number", "contact", "phone"]);
+  pick($("extNameCol"), ["account name", "owner name", "customer name", "name"]);
+  pick($("extInfoCol"), ["area", "address", "pin", "occasion", "base"]);
+}
+
+$("extAnalyzeBtn").addEventListener("click", () => {
+  if (!state.parsedExtWb) return;
+  const sheet = $("extSheetSel").value;
+  const mobCol = $("extMobCol").value;
+  const nameCol = $("extNameCol").value;
+  const infoCol = $("extInfoCol").value;
+  const rows = XLSX.utils.sheet_to_json(state.parsedExtWb.Sheets[sheet], { defval: "" });
+
+  const masterMap = new Map();
+  state.customers.forEach(c => { if (c.masterRso) masterMap.set(c.mobile, c); });
+
+  const seen = new Set();
+  const routedToMaster = {}; // rso -> leads[]
+  const coldLeads = [];
+
+  for (const r of rows) {
+    const mob = cleanMob(r[mobCol]);
+    if (!mob || seen.has(mob)) continue;
+    seen.add(mob);
+
+    const nm = String(r[nameCol] || "").trim() || "Unknown";
+    const info = infoCol ? String(r[infoCol] || "").trim() : "";
+
+    if (masterMap.has(mob)) {
+      const mc = masterMap.get(mob);
+      if (!routedToMaster[mc.masterRso]) routedToMaster[mc.masterRso] = [];
+      routedToMaster[mc.masterRso].push({
+        name: mc.name || nm,
+        mobile: mob,
+        info: info ? `${info} | Spend: ${fmtMoney(mc.netSpend)}` : `Spend: ${fmtMoney(mc.netSpend)}`,
+        sourceTag: "Master Customer",
+        status: "Pending",
+        remarks: "",
+        nextFollowUp: ""
+      });
+    } else {
+      coldLeads.push({
+        name: nm,
+        mobile: mob,
+        info,
+        sourceTag: "Cold Lead",
+        status: "Pending",
+        remarks: "",
+        nextFollowUp: ""
+      });
+    }
+  }
+
+  state.extAnalysis = { routedToMaster, coldLeads };
+  const matchedCount = Object.values(routedToMaster).reduce((s, a) => s + a.length, 0);
+
+  $("extSplitBox").classList.remove("hidden");
+  $("extSummaryAlert").innerHTML = `
+    Found <strong>${seen.size}</strong> unique numbers:
+    <strong>${matchedCount}</strong> already in Master (auto-routed to locked RSO) +
+    <strong>${coldLeads.length}</strong> brand-new cold leads.
+  `;
+
+  // Build controlled split grid from Active RSOs
+  const rsoSet = new Set();
+  state.customers.forEach(c => { if (c.masterRso) rsoSet.add(c.masterRso); });
+  state.team.filter(t => t.role === "rso" && t.active).forEach(t => rsoSet.add(t.rsoName));
+  const activeRsos = Array.from(rsoSet).sort();
+
+  $("extSplitGrid").innerHTML = activeRsos.map(r => `
+    <div class="split-card">
+      <label><input type="checkbox" class="ext-rso-chk" data-rso="${esc(r)}" checked /> ${esc(r)}</label>
+      <input type="number" class="ext-rso-cnt" data-rso="${esc(r)}" value="0" min="0" placeholder="Count" />
+    </div>
+  `).join("");
+});
+
+$("extEqualBtn").addEventListener("click", () => {
+  if (!state.extAnalysis) return;
+  const maxCold = state.extAnalysis.coldLeads.length;
+  const cap = Math.min(maxCold, Number($("extBatchCap").value) || maxCold);
+  const checked = Array.from(document.querySelectorAll(".ext-rso-chk")).filter(c => c.checked);
+  document.querySelectorAll(".ext-rso-cnt").forEach(inp => inp.value = 0);
+  if (!checked.length) return;
+
+  const base = Math.floor(cap / checked.length);
+  let rem = cap % checked.length;
+  checked.forEach(chk => {
+    const rso = chk.dataset.rso;
+    const inp = document.querySelector(`.ext-rso-cnt[data-rso="${CSS.escape(rso)}"]`);
+    if (inp) inp.value = base + (rem-- > 0 ? 1 : 0);
+  });
+});
+
+$("extPushBtn").addEventListener("click", async () => {
+  const name = $("extName").value.trim();
+  if (!name) { showToast("Enter a List / Batch Name first."); return; }
+  if (!state.extAnalysis) return;
+
+  const combinedGroups = {};
+  // 1. Add auto-routed Master customers
+  Object.entries(state.extAnalysis.routedToMaster).forEach(([rso, arr]) => {
+    combinedGroups[rso] = [...arr];
+  });
+
+  // 2. Slice cold leads strictly according to Admin's custom counts
+  let cursor = 0;
+  const cold = state.extAnalysis.coldLeads;
+  document.querySelectorAll(".ext-rso-cnt").forEach(inp => {
+    const rso = inp.dataset.rso;
+    const cnt = Math.max(0, Number(inp.value) || 0);
+    if (cnt > 0 && cursor < cold.length) {
+      const slice = cold.slice(cursor, cursor + cnt);
+      cursor += slice.length;
+      if (!combinedGroups[rso]) combinedGroups[rso] = [];
+      combinedGroups[rso].push(...slice);
+    }
+  });
+
+  const totalPushed = Object.values(combinedGroups).reduce((s, a) => s + a.length, 0);
+  if (!totalPushed) {
+    showToast("0 leads selected to push. Enter counts or click Auto-Fill Equal.");
+    return;
+  }
+
+  $("extPushBtn").disabled = true;
+  try {
+    const docs = buildCampaignBatchDocs(name, "External List", combinedGroups, (x) => x);
+    await DBAdapter.batchMergeCollection("campaigns", docs, "batchId");
+    await DBAdapter.writeAudit(state.profile, "LIST_PUSH", name, `Pushed ${totalPushed} leads across ${docs.length} batch doc(s)`);
+    showToast(`Pushed ${totalPushed} leads under "${name}"!`);
+    await loadAllData();
+  } catch (err) {
+    showToast("Push failed: " + err.message);
+  } finally {
+    $("extPushBtn").disabled = false;
+  }
+});
+
+function buildCampaignBatchDocs(campaignName, type, groupsByRso, mapLeadFn) {
+  const MAX_PER_DOC = 300; // Keeps each Firestore doc tiny & fast (<100KB)
+  const slug = campaignName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 36);
+  const stamp = Date.now().toString().slice(-6);
+  const docs = [];
+
+  Object.entries(groupsByRso).forEach(([rso, items]) => {
+    const leads = items.map(mapLeadFn);
+    const rsoSlug = rso.replace(/[^a-zA-Z0-9]/g, "_");
+    const totalParts = Math.ceil(leads.length / MAX_PER_DOC);
+    for (let p = 0; p < totalParts; p++) {
+      const chunk = leads.slice(p * MAX_PER_DOC, (p + 1) * MAX_PER_DOC);
+      const partLabel = totalParts > 1 ? ` (Part ${p + 1}/${totalParts})` : "";
+      docs.push({
+        batchId: `${slug}_${rsoSlug}_${stamp}_P${p + 1}`,
+        campaignName: campaignName + partLabel,
+        assignedRso: rso,
+        type,
+        leads: chunk,
+        calledCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        updatedBy: state.profile.rsoName
+      });
+    }
+  });
+  return docs;
+}
+
+// =============================================================================
+// 12. ADMIN TAB 3: TEAM & KILL SWITCH
+// =============================================================================
+function renderTeamTable() {
+  const tb = $("teamTbody");
+  if (!state.team.length) {
+    tb.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No users loaded.</td></tr>`;
+    return;
+  }
+  const sorted = [...state.team].sort((a, b) => (a.role === "admin" ? -1 : 1) || (a.rsoName || "").localeCompare(b.rsoName || ""));
+  tb.innerHTML = sorted.map(u => {
+    const isMe = u.uid === state.profile.uid;
+    return `
+      <tr>
+        <td style="font-weight:600;">${esc(u.rsoName)}</td>
+        <td><span class="role-pill ${u.role === "admin" ? "role-admin" : "role-rso"}">${esc(u.role)}</span></td>
+        <td>${u.active ? `<span class="badge b-green">Active</span>` : `<span class="badge b-rose">Disabled</span>`}</td>
+        <td class="mono" style="font-size:11px; color:var(--text-muted);">${esc(u.uid)}</td>
+        <td>
+          ${isMe ? `<span style="font-size:11px; color:var(--text-muted)">Current Admin</span>` : `
+            <button class="btn btn-sm ${u.active ? "btn-danger" : "btn-teal"}" onclick="toggleUserActive('${esc(u.uid)}', ${!u.active})">
+              ${u.active ? "Disable" : "Re-Enable"}
+            </button>
+          `}
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+window.toggleUserActive = async function(uid, nextActive) {
+  const u = state.team.find(x => x.uid === uid);
+  if (!u) return;
+  if (!nextActive && !confirm(`Immediately disable ${u.rsoName}'s access?`)) return;
+  await DBAdapter.setUserActive(uid, nextActive);
+  u.active = nextActive;
+  await DBAdapter.writeAudit(state.profile, nextActive ? "USER_ENABLED" : "USER_DISABLED", u.rsoName, `UID ${uid}`);
+  renderTeamTable();
+  showToast(`${u.rsoName} ${nextActive ? "re-enabled" : "disabled immediately"}.`);
+};
+
+$("addTeamForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const uid = $("newUserUid").value.trim();
+  const rsoName = normRso($("newUserRso").value);
+  const role = $("newUserRole").value;
+  if (!uid || !rsoName) return;
+
+  await DBAdapter.saveTeamMember(uid, { rsoName, role, active: true });
+  await DBAdapter.writeAudit(state.profile, "USER_LINKED", rsoName, `Role: ${role}, UID: ${uid}`);
+  $("newUserUid").value = "";
+  $("newUserRso").value = "";
+  state.team = await DBAdapter.loadTeam();
+  updateSidebarCounts();
+  populateAdminRsoDropdown();
+  renderTeamTable();
+  showToast(`Linked ${rsoName} successfully.`);
+});
+
+// =============================================================================
+// 13. ADMIN TAB 4: AUDIT LOG & ADMIN EXCEL EXPORT
+// =============================================================================
+async function loadAndRenderAudit() {
+  if (state.profile.role !== "admin") return;
+  try {
+    state.auditLogs = await DBAdapter.loadAuditLogs();
+    const tb = $("auditTbody");
+    if (!state.auditLogs.length) {
+      tb.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">No activity recorded yet.</td></tr>`;
+      return;
+    }
+    tb.innerHTML = state.auditLogs.map(l => `
+      <tr>
+        <td class="mono" style="font-size:11.5px; color:var(--text-secondary);">${esc((l.timestamp || "").replace("T", " ").slice(0, 19))}</td>
+        <td style="font-weight:600;">${esc(l.rsoName)}</td>
+        <td><span class="badge b-blue">${esc(l.action)}</span></td>
+        <td class="mono">${esc(l.target)}</td>
+        <td style="font-size:12.5px; color:var(--text-secondary);">${esc(l.details)}</td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    showToast("Could not load audit logs: " + err.message);
+  }
+}
+$("reloadAuditBtn").addEventListener("click", loadAndRenderAudit);
+
+$("adminExportBtn").addEventListener("click", () => {
+  if (state.profile.role !== "admin") return;
+  let data = [];
+  let fname = "MAI_Export.xlsx";
+  if (state.activeTab === "schemes") {
+    data = getFilteredSchemes();
+    fname = "MAI_Schemes_Export.xlsx";
+  } else if (state.activeTab === "customers") {
+    data = getFilteredCustomers();
+    fname = "MAI_Customers_Export.xlsx";
+  } else if (state.activeTab === "visits") {
+    data = getScopedCustomers().filter(c => c.houseVisit);
+    fname = "MAI_House_Visits_Export.xlsx";
+  } else if (state.activeTab === "campaigns") {
+    const b = state.campaigns.find(x => x.batchId === state.selectedBatchId);
+    data = b ? (b.leads || []) : [];
+    fname = (b ? b.campaignName.replace(/[^a-zA-Z0-9_-]/g, "_") : "Campaign") + ".xlsx";
+  }
+  if (!data.length) { showToast("Nothing to export in this view."); return; }
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Export");
+  XLSX.writeFile(wb, fname);
+  showToast("Exported " + fname);
+});
+
+// =============================================================================
+// 14. SHARED DRAWER & PAGINATION HELPERS
+// =============================================================================
+function openDrawer(onSave) {
+  state.drawerSaveHandler = onSave;
+  $("drawerBackdrop").classList.remove("hidden");
+}
+function closeDrawer() {
+  $("drawerBackdrop").classList.add("hidden");
+  state.drawerSaveHandler = null;
+}
+$("drawerCloseBtn").addEventListener("click", closeDrawer);
+$("drawerCancelBtn").addEventListener("click", closeDrawer);
+$("drawerBackdrop").addEventListener("click", (e) => { if (e.target === $("drawerBackdrop")) closeDrawer(); });
+
+$("drawerSaveBtn").addEventListener("click", async () => {
+  if (!state.drawerSaveHandler) return;
+  $("drawerSaveBtn").disabled = true;
+  $("drawerSaveBtn").textContent = "Saving...";
+  try {
+    await state.drawerSaveHandler();
+    closeDrawer();
+  } catch (err) {
+    showToast("Save failed: " + err.message);
+  } finally {
+    $("drawerSaveBtn").disabled = false;
+    $("drawerSaveBtn").textContent = "Save Update";
+  }
+});
+
+function renderPager(elId, totalItems, page, totalPages, onPage) {
+  const el = $(elId);
+  if (totalItems <= PAGE_SIZE) {
+    el.innerHTML = `<span>Showing ${totalItems} item(s)</span>`;
+    return;
+  }
+  const start = (page - 1) * PAGE_SIZE + 1;
+  const end = Math.min(totalItems, page * PAGE_SIZE);
+  el.innerHTML = `
+    <span>Showing ${start}–${end} of ${totalItems}</span>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="btn btn-secondary btn-sm" ${page <= 1 ? "disabled" : ""} id="${elId}_prev">Prev</button>
+      <span>Page ${page} / ${totalPages}</span>
+      <button class="btn btn-secondary btn-sm" ${page >= totalPages ? "disabled" : ""} id="${elId}_next">Next</button>
+    </div>
+  `;
+  const prev = $(elId + "_prev");
+  const next = $(elId + "_next");
+  if (prev) prev.onclick = () => onPage(page - 1);
+  if (next) next.onclick = () => onPage(page + 1);
+}
+
+// Start App
+initApp();
+</script>
+</body>
+</html>
